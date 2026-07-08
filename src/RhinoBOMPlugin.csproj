@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <RootNamespace>RhinoBOMPlugin</RootNamespace>
+    <AssemblyName>RhinoBOMPlugin</AssemblyName>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Description>Rhino 7 BOM Plugin — 从 Rhino 3D 模型自动提取板件/五金件信息，生成 BOM 并导出 Excel</Description>
+    <Version>7.0.0</Version>
+  </PropertyGroup>
+
+  <!-- Rhino 7 Common (NuGet) — 仅编译引用，不复制到输出目录 -->
+  <!-- Rhino 运行时已提供 RhinoCommon/Eto/Rhino.UI，插件目录中不能出现这些 DLL -->
+  <ItemGroup>
+    <PackageReference Include="RhinoCommon" Version="7.38.24338.17001">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- ClosedXML for Excel export -->
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.102.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <!-- System.Drawing for colored console output -->
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <!-- 复制工具栏文件到输出目录 -->
+  <Target Name="CopyToolbarFile" AfterTargets="Build">
+    <Copy SourceFiles="$(ProjectDir)RhinoBOM.rui" DestinationFolder="$(OutputPath)" ContinueOnError="WarnAndContinue" />
+    <Message Importance="normal" Text="已复制工具栏文件到输出目录" />
+  </Target>
+
+  <!-- 构建后清理: 删除 Rhino 运行时 DLL（Rhino 宿主已提供） -->
+  <Target Name="RemoveRhinoRuntimeDlls" AfterTargets="Build">
+    <Delete Files="$(OutputPath)RhinoCommon.dll" ContinueOnError="WarnAndContinue" />
+    <Delete Files="$(OutputPath)Eto.dll" ContinueOnError="WarnAndContinue" />
+    <Delete Files="$(OutputPath)Rhino.UI.dll" ContinueOnError="WarnAndContinue" />
+    <Message Importance="normal" Text="已清理 Rhino 运行时 DLL（由 Rhino 宿主提供）" />
+  </Target>
+
+  <!-- 构建后同步: 将完整输出同步到 build 目录（用于发布/部署） -->
+  <Target Name="SyncToBuildDir" AfterTargets="Build">
+    <PropertyGroup>
+      <BuildDir>$(ProjectDir)..\build\</BuildDir>
+    </PropertyGroup>
+    <!-- 确保 build 目录存在 -->
+    <MakeDir Directories="$(BuildDir)" />
+    <!-- 复制所有输出文件到 build 目录（排除 Rhino 运行时 DLL） -->
+    <ItemGroup>
+      <FilesToSync Include="$(OutputPath)**\*"
+                   Exclude="$(OutputPath)RhinoCommon.dll;$(OutputPath)Eto.dll;$(OutputPath)Rhino.UI.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FilesToSync)"
+          DestinationFolder="$(BuildDir)%(RecursiveDir)"
+          SkipUnchangedFiles="true"
+          ContinueOnError="WarnAndContinue" />
+    <Message Importance="normal" Text="已同步输出到 build 目录: $(BuildDir)（如有文件被锁定，请先关闭 Rhino 再重新构建）" />
+  </Target>
+
+</Project>
